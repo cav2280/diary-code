@@ -1,0 +1,41 @@
+* {box-sizing:border-box}
+:root {color-scheme:dark; font-family:"Malgun Gothic", system-ui, sans-serif; color:#e5eef6; background:#0d1622}
+body {max-width:1050px; margin:0 auto; padding:36px 24px 80px; line-height:1.65; overflow-wrap:anywhere}
+header, nav, .grid {display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+header {justify-content:space-between; margin-bottom:18px}
+h1,h2,h3,p {margin:0 0 12px} h1 {font-size:36px; margin:0; line-height:1.25; letter-spacing:-1px}
+h2 {font-size:20px; margin-bottom:16px}
+h3 {margin-top:20px}
+.brand {font-size:12px; letter-spacing:2px; color:#6de2c9; font-weight:bold}
+.info, small {color:#b5c4d6; font-size:14px; display:block}
+.info {text-align:right}
+nav {margin:20px 0; gap:18px}
+nav a:last-child {margin-left:auto}
+section,article,details {background:#172436; border:1px solid #2c4056; border-radius:14px; padding:22px; margin:16px 0}
+.notice {font-size:15px; border-left:4px solid #edbd73; background:#232930; color:#ffe3b5; padding:14px 18px}
+.notice small {margin-top:4px}
+details, article {background:#101c2c; padding:16px; border-radius:10px; margin-bottom:0}
+summary {color:#8de6d5; font-weight:600; cursor:pointer}
+details[open]>summary {margin-bottom:14px}
+a {color:#8de6d5; text-decoration:none; font-weight:600}
+a:hover {text-decoration:underline}
+section>a {margin-right:16px}
+.grid {margin-bottom:18px}
+.grid a {padding:13px 15px; flex:auto; text-align:center; border-radius:9px; background:#21374d; color:#eef6ff}
+.grid a:hover {background:#295264}
+form {display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin:12px 0 0}
+label {font-size:14px; color:#c0d2e4; flex:auto; min-width:0}
+label:has(textarea) {flex-basis:100%}
+input,select,textarea,button {font:inherit; font-size:15px; background:#0e1928; color:#ecf3fc; border:1px solid #455e75; border-radius:7px; padding:9px 12px; max-width:100%; min-height:46px}
+label input,label textarea,label select {width:100%; display:block; margin-top:5px}
+textarea {min-height:78px; resize:vertical}
+button {color:#0d312d; cursor:pointer; background:#72dfca; font-weight:bold; border-color:transparent}
+button:hover {background:#98f4dd}
+form[action$="/delete"] button {color:#ffb8ad; background:transparent; border-color:#ac655f}
+pre {white-space:pre-wrap; font:inherit; color:#bfd3e4}
+:focus-visible {outline:3px solid #ffcf7d; outline-offset:2px}
+@media (max-width:640px) {
+ body {padding:20px 12px 52px} h1 {font-size:27px} .info {font-size:12px}
+ section {padding:14px} details,article {padding:12px} label,form>input,form>select,button {width:100%; flex-basis:100%}
+ nav {gap:10px; font-size:14px} nav a:last-child {margin-left:0} .grid {gap:8px} .grid a {padding:10px 8px}
+}
