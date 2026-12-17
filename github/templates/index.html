@@ -3,116 +3,217 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PDS Diary</title>
-<link rel="stylesheet" href="{{url_for('static',filename='diary.css')}}">
+<meta name="theme-color" content="#e2cfaf">
+<title>PDS Diary · 나의 기록장</title>
+<link rel="stylesheet" href="{{url_for('static', filename='paper/book.css')}}">
 </head>
 <body>
+{% macro icon(i) %}<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-{{i}}"/></svg>{% endmacro %}
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15M17 4v8l1.5-1.4L20 12V4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M8 10V7a4 4 0 0 1 8-1M12 15v2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 1 1 1h14q1 0 1-1v-4"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 15 17 2l5 5L9 20l-6 1zM14 5l5 5M4 15l5 5m5 1h8"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1m-1 6h1m-1 6h1"/></symbol>
+  </defs>
+</svg>
+{% set total=groups.all|length %}{% set done=groups.done|length %}
+{% set pct=(done*100/total)|round|int if total else 0 %}
+{% set marks=[('all','계획'),('done','완료'),('late','지연'),('blocked','막힘')] %}
+{% set path='/?plan=' ~ p.id if p else '/' %}
+{% set tabs=[('plan','계획','Plan'),('tasks','할 일','Tasks'),('logs','실행','Do'),('see','회고','See')] %}
+{% macro title(text,word) %}
+<div class="heading">
+  <div class="cartouche">
+    <svg viewBox="0 0 300 84" aria-hidden="true" preserveAspectRatio="none">
+      <path d="M22 3H278Q279 20 298 20V64Q280 64 278 81H22Q20 64 2 64V20Q20 20 22 3Z" stroke="#8f785c" fill="#fff9ed"/>
+      <path d="M25 7H275Q277 21 294 23V61Q277 63 275 77H25Q22 63 6 61V23Q22 21 25 7Z" fill="none" stroke="#c6af92" stroke-width=".8"/>
+    </svg>
+    <div><small>{{word}}</small><h2>{{text}}</h2></div>
+    <img src="{{url_for('static',filename='paper/sprig.webp')}}" alt="">
+  </div>
+</div>
+{% endmacro %}
+{% macro priority(value) %}
+<fieldset><legend>우선순위</legend><div class="choices">
+{% for x in ['높음','보통','낮음'] %}<label><input name="priority" type="radio" value="{{x}}" {% if x==value %}checked{% endif %}><span>{{x}}</span></label>{% endfor %}
+</div></fieldset>
+{% endmacro %}
+{% macro minutes(value) %}
+<label>예상 시간<span class="unit"><input type="number" name="minutes" min="0" max="100000" required placeholder="0" value="{{value}}"><span>분</span></span></label>
+{% endmacro %}
+{% macro planform(x=none) %}
+<form class="write" method="post" action="/plan#plan">
+{% if x %}<input type="hidden" name="id" value="{{x.id}}">{% endif %}
+<label>계획 제목<input name="title" maxlength="200" placeholder="어떤 계획을 세워 볼까요?" required value="{{x.title if x else ''}}"></label>
+<div class="pair"><label>시작일<input type="date" name="start" required value="{{x.start if x else today}}"></label>
+<label>종료일<input type="date" name="end" required value="{{x.end if x else today}}"></label></div>
+<div class="pair weights">{{priority(x.priority if x else '보통')}}{{minutes(x.minutes if x else '')}}</div>
+<label>성공 기준<textarea name="criterion" rows="2" required placeholder="어떤 결과가 나오면 성공인가요?">{{x.criterion if x else ''}}</textarea></label>
+{% if not x and plans|selectattr('improvement')|list %}
+<label>이전 회고 반영<select name="previous"><option value="">선택 안 함</option>
+{% for v in plans if v.improvement %}<option value="{{v.id}}" {% if request.args.get('previous')==v.id|string %}selected{% endif %}>{{v.title}} · {{v.improvement}}</option>{% endfor %}</select></label>
+{% endif %}
+<div class="actions">{% if p %}<a href="#plan">취소</a>{% endif %}<button class="primary">{{icon('pen')}} {{'수정 저장' if x else '계획 저장'}}</button></div>
+</form>
+{% endmacro %}
+{% macro taskform(t=none) %}
+<form class="write compact" method="post" action="/task/{{p.id}}#tasks">
+{% if t %}<input type="hidden" name="id" value="{{t.id}}">{% endif %}
+<label>할 일<input name="title" required maxlength="200" placeholder="할 일을 적어 주세요" value="{{t.title if t else ''}}"></label>
+<div class="pair"><label>마감일<input name="due" type="date" required value="{{t.due if t else p.end}}"></label>
+<label>태그<input name="tags" maxlength="200" placeholder="공부, 실습" value="{{t.tags if t else ''}}"></label></div>
+<div class="pair weights">{{priority(t.priority if t else p.priority)}}{{minutes(t.minutes if t else '')}}</div>
+<button class="primary">{{icon('check')}} 할 일 저장</button></form>
+{% endmacro %}
+{% macro logform(t) %}
+<form class="write compact" method="post" action="/log/{{t.id}}#logs">
+<label>시작 시각 · 서울<input type="datetime-local" name="start" required></label>
+<label>종료 시각 · 서울<input type="datetime-local" name="end" required></label>
+<label>막힘 사유<input name="blocker" placeholder="없으면 비워 두세요"></label>
+<button class="primary">{{icon('clock')}} 실행 저장</button></form>
+{% endmacro %}
+{% macro memo() %}
+<div class="memos">{% for key,label in marks %}
+<a href="{{path}}&amp;group={{key}}#tasks"><span>{{label}}</span><b>{{groups[key]|length}}<small> 건</small></b></a>
+{% endfor %}</div>
+{% endmacro %}
+<div class="desk">
 <header>
-<div>
-<span class="brand">PLAN &nbsp; / &nbsp; DO &nbsp; / &nbsp; SEE</span>
-<h1>PDS Diary</h1>
+<a class="brand" href="/">{{icon('book')}} PDS Diary</a>
+<span class="status">{{'내 PC · SQLite' if local_mode else '서버 저장 · PostgreSQL'}}</span>
+<div class="utilities">
+{% if p %}
+<details class="selector">
+  <summary>{{icon('menu')}} 계획 목록 <b>{{plans|length}}</b></summary>
+  <div class="choices-list"><a href="{{path}}&amp;write=1#new">{{icon('plus')}} 새 계획 쓰기</a>
+  {% for s in plans %}<a href="/?plan={{s.id}}#plan" {% if p.id==s.id %}aria-current="true"{% endif %}>{{s.title}} <small>#{{s.id}}</small></a>{% endfor %}</div>
+</details>
+{% endif %}
+<a href="/export" class="export" aria-label="전체 JSON 내보내기" title="전체 JSON 내보내기">{{icon('download')}}<span>JSON 내보내기</span></a>
 </div>
-<div class="info">{{ '내 PC에 저장 · SQLite' if local_mode else '서버에 저장 · PostgreSQL' }}<br>{{today}} &nbsp; 서울 기준</div>
 </header>
-<section class="notice">지금은 로그인이 없어 링크를 아는 사람은 누구나 볼 수 있습니다. 남이 봐도 괜찮은 내용만 넣으세요
-<small>{{ '현재는 이 PC에서만 실행 중입니다. 공개 서버에는 기록이 자동으로 옮겨지지 않습니다.' if local_mode else '링크가 있는 사람은 기록을 수정하거나 삭제할 수도 있습니다.' }}</small>
-</section>
-<nav>
-<a href="#plan">계획</a>{% if p %}<a href="#tasks">할 일</a>
-<a href="#logs">실행 기록</a>
-<a href="#see">회고</a>{% endif %}<a href="/export">전체 JSON 내보내기 ↓</a>
-</nav>
-<section id="plan">
-<h2>PLAN · 계획</h2>{% for x in plans %}<a href="/?plan={{x.id}}">{{x.title}} (#{{x.id}})</a>{% endfor %}
-{% macro planform(x=None) %}<form method="post" action="/plan">{% if x %}<input type="hidden" name="id" value="{{x.id}}">{% endif %}<label>제목<input name="title" maxlength="200" required value="{{x.title if x else ''}}">
-</label>
-<label>시작일<input type="date" name="start" required value="{{x.start if x else today}}">
-</label>
-<label>종료일<input type="date" name="end" required value="{{x.end if x else today}}">
-</label>
-<label>우선순위<select name="priority">{% for v in ['높음','보통','낮음'] %}<option {% if x and x.priority==v %}selected{% endif %}>{{v}}</option>{% endfor %}</select>
-</label>
-<label>예상 분<input type="number" min="0" name="minutes" max="100000" required value="{{x.minutes if x else 0}}">
-</label>
-<label>성공 기준<textarea name="criterion" required>{{x.criterion if x else ''}}</textarea>
-</label>{% if not x %}<label>이전 회고 반영<select name="previous">
-<option value="">없음</option>{% for v in plans if v.improvement %}<option value="{{v.id}}">{{v.title}}: {{v.improvement}}</option>{% endfor %}</select>
-</label>{% endif %}<button>계획 저장</button>
-</form>{% endmacro %}<details {% if not p %}open{% endif %}>
-<summary>새 계획 등록</summary>{% if not p %}<p>먼저 계획을 저장하세요. 그다음 할 일을 추가하고 실행한 시간을 기록할 수 있습니다.</p>{% endif %}{{planform()}}</details>{% if p %}<h3>{{p.title}} (#{{p.id}})</h3>
-<p>{{p.start}} ~ {{p.end}} · {{p.priority}} · {{p.minutes}}분</p>
-<pre>{{p.criterion}}</pre>
-<details>
-<summary>계획 수정</summary>{{planform(p)}}</details>
-<details>
-<summary>수정 이력 ({{versions|length}})</summary>{% for v in versions %}<article>
-<b>수정 전 기록 #{{v.id}} · {{v.snapshot.title}}</b>
-<p>{{v.snapshot.start}} ~ {{v.snapshot.end}} · {{v.snapshot.priority}} · 예상 {{v.snapshot.minutes}}분</p>
-<pre>{{v.snapshot.criterion}}</pre>
-</article>{% endfor %}</details>
-</section>
-<section id="see">
-<h2>SEE · 회고</h2>
-<div class="grid">{% for k,label in [('all','계획'),('done','완료'),('late','지연'),('blocked','막힘')] %}<a href="/?plan={{p.id}}&group={{k}}#tasks">{{label}} {{groups[k]|length}}건</a>{% endfor %}<a href="/?plan={{p.id}}#tasks">예상 {{expected}}분</a>
-<a href="/?plan={{p.id}}#logs">실제 {{actual}}분</a>
-<a href="/?plan={{p.id}}#evidence">차이 {{actual-expected}}분</a>
+<div class="notice">{{icon('lock')}}<span>지금은 로그인이 없어 링크를 아는 사람은 누구나 볼 수 있습니다. 남이 봐도 괜찮은 내용만 넣으세요</span></div>
+<main class="notebook {{'filled' if p else 'blank'}}">
+{% for s in ['plan','tasks','logs','see','new','edit','history','proof'] %}<span class="jump" id="{{s}}"></span>{% endfor %}
+<nav aria-label="다이어리 색인">{% for id,name,en in tabs %}
+<a class="tab-{{id}}" href="#{{id}}" aria-label="{{name}}"><i>0{{loop.index}}</i><strong>{{name}}</strong></a>{% endfor %}</nav>
+<div class="spread">
+<aside>
+<img class="cover" src="{{url_for('static',filename='paper/cover.webp')}}" alt="플랜 두 씨 다이어리. 폴라로이드와 압화를 붙인 스크랩북">
+{% if p %}
+<div class="index lined">
+<div class="cut" aria-label="Index"><img src="{{url_for('static',filename='paper/sprig.webp')}}" alt="">{% for letter in 'Index' %}<i>{{letter}}</i>{% endfor %}</div>
+<h2>{{p.title}}</h2><p>{{p.start}} ~ {{p.end}} · {{p.priority}}</p>
+<div class="bar"><span style="width:{{pct}}%"></span></div>
+<div class="row"><span>완료 {{done}} / {{total}}건</span><b>{{pct}}%</b></div>
+{{memo()}}
+<a href="#proof" class="duration">실제 {{actual}}분 &nbsp; / &nbsp; 예상 {{expected}}분 {{icon('arrow')}}</a>
 </div>
-<form method="post" action="/review/{{p.id}}">
-<label>다음 계획 개선점<textarea name="improvement">{{p.improvement or ''}}</textarea>
-</label>
-<button>회고 저장</button>
-</form>
+{% endif %}
+</aside>
+<div class="binding"></div>
+<div class="right lined">
+<section class="view front">
+{% if not p %}
+{{title('새 계획 쓰기','Plan')}}
+{{planform()}}
+{% else %}
+{{title('나의 계획','Plan')}}
+<div class="row"><small>계획 #{{p.id}} · 우선순위 {{p.priority}}</small><a href="{{path}}&amp;write=1#new" class="smallbutton">{{icon('plus')}} 새 계획</a></div>
+<h2 class="plan-title">{{p.title}}</h2>
+<p class="dates">{{p.start}} ~ {{p.end}} &nbsp;·&nbsp; 예상 {{p.minutes}}분</p>
+<div class="slip"><b>성공 기준</b><p class="keep">{{p.criterion}}</p></div>
+<div class="row"><a href="#edit">{{icon('pen')}} 계획 수정</a><a href="#history">수정 이력 ({{versions|length}}) {{icon('arrow')}}</a></div>
+<div class="bar"><span style="width:{{pct}}%"></span></div>
+<div class="row"><b>할 일 {{done}} / {{total}}건 완료</b><b>{{pct}}%</b></div>
+<a href="#tasks" class="primary">{{'할 일 보기' if total else '첫 할 일 추가하기'}} {{icon('arrow')}}</a>
+{% endif %}
 </section>
-<section id="tasks">
-<h2>DO · 할 일</h2>
-<form method="get">
+{% if p %}
+<section class="view new">{{title('새 계획 쓰기','Plan')}}{{planform()}}</section>
+<section class="view edit">{{title('계획 수정','Edit')}}{{planform(p)}}</section>
+<section class="view history">
+{{title('수정 이력','History')}}
+<a href="#plan">← 현재 계획</a>
+{% for v in versions|sort(attribute='id') %}<article><small>{{'최초 계획' if loop.first else '수정 전 계획'}} · 기록 #{{v.id}}</small>
+<h3>{{v.snapshot.title}}</h3><p>{{v.snapshot.start}} ~ {{v.snapshot.end}} · {{v.snapshot.priority}} · {{v.snapshot.minutes}}분</p>
+<p class="keep">{{v.snapshot.criterion}}</p></article>{% else %}<p>계획을 수정하면 이곳에 원본이 남아요.</p>{% endfor %}
+</section>
+<section class="view tasks">
+{{title('할 일','Tasks')}}
+<div class="mobile-title">{{p.title}}</div>
+<details class="insert" {% if not total %}open{% endif %}><summary>{{icon('plus')}} 할 일 추가</summary>{{taskform()}}</details>
+{% if total %}
+<form class="find" method="get" action="/#tasks">
 <input type="hidden" name="plan" value="{{p.id}}">
-<input name="q" placeholder="제목·태그 검색" value="{{request.args.get('q','')}}">
-<select name="group">{% for k,l in [('all','전체'),('done','완료'),('late','지연'),('blocked','막힘')] %}<option value="{{k}}" {% if request.args.get('group')==k %}selected{% endif %}>{{l}}</option>{% endfor %}</select>
-<select name="priority">
-<option value="">전체 우선순위</option>{% for v in ['높음','보통','낮음'] %}<option {% if request.args.get('priority')==v %}selected{% endif %}>{{v}}</option>{% endfor %}</select>
-<select name="sort">{% for k,l in [('due','마감일 오름차순'),('priority','높은 우선순위 먼저'),('minutes','예상 시간 오름차순'),('title','제목 오름차순')] %}<option value="{{k}}" {% if request.args.get('sort')==k %}selected{% endif %}>{{l}}</option>{% endfor %}</select>
-<button>검색 / 적용</button>
-</form>
-{% macro taskform(t=None) %}<form method="post" action="/task/{{p.id}}">{% if t %}<input type="hidden" name="id" value="{{t.id}}">{% endif %}<label>할 일<input name="title" maxlength="200" required value="{{t.title if t else ''}}">
-</label>
-<label>마감일<input type="date" name="due" required value="{{t.due if t else today}}">
-</label>
-<select name="priority">{% for v in ['높음','보통','낮음'] %}<option {% if t and t.priority==v %}selected{% endif %}>{{v}}</option>{% endfor %}</select>
-<label>태그<input name="tags" maxlength="200" value="{{t.tags if t else ''}}">
-</label>
-<label>예상 분<input type="number" name="minutes" min="0" required value="{{t.minutes if t else 0}}">
-</label>
-<button>할 일 저장</button>
-</form>{% endmacro %}<details>
-<summary>할 일 추가</summary>{{taskform()}}</details>{% for t in tasks %}<article>
-<b>#{{t.id}} {{t.title}}</b> · {{'완료' if t.done else '진행 중'}}<p>{{t.due}} · {{t.priority}} · {{t.tags}} · 예상 {{t.minutes}}분</p>
-<form method="post" action="/state/{{t.id}}/{{'undo' if t.done else 'done'}}">
-<button>{{'진행 중으로' if t.done else '완료'}}</button>
-</form>
-<details>
-<summary>수정 / 삭제</summary>{{taskform(t)}}<form method="post" action="/state/{{t.id}}/delete">
-<button>삭제</button>
-</form>
-</details>
-<details>
-<summary>실행 기록 추가 (서울 시간)</summary>
-<form method="post" action="/log/{{t.id}}">
-<label>시작<input type="datetime-local" name="start" required>
-</label>
-<label>종료<input type="datetime-local" name="end" required>
-</label>
-<label>막힘 사유<input name="blocker">
-</label>
-<button>실행 저장</button>
-</form>
-</details>
-</article>{% else %}<p>해당 할 일이 없습니다.</p>{% endfor %}</section>
-<section id="logs">
-<h2>실행 기록 근거</h2>
-<details id="evidence" open>
-<summary>시간 차이 근거 · 실제 {{actual}}분 − 예상 {{expected}}분 = {{actual-expected}}분</summary>
-{% for t in groups.all %}{% set total=logs|selectattr('task_id','eq',t.id)|sum(attribute='minutes') %}<p>#{{t.id}} {{t.title}} · 실제 {{total}}분 − 예상 {{t.minutes}}분 = {{total-t.minutes}}분</p>{% endfor %}</details>{% for l in logs %}<article>기록 #{{l.id}} · 할 일 #{{l.task_id}}<p>{{l.start}} ~ {{l.end}} · {{l.minutes}}분</p>
-<p>막힘: {{l.blocker or '없음'}}</p>
-</article>{% else %}실행 기록 없음{% endfor %}</section>{% else %}</section>{% endif %}</body>
+<input type="search" name="q" aria-label="제목과 태그 검색" placeholder="제목 · 태그 검색" value="{{request.args.get('q','')}}"><button>검색</button>
+<div><select name="group" aria-label="상태">{% for k,l in [('all','전체'),('done','완료'),('late','지연'),('blocked','막힘')] %}<option value="{{k}}" {% if request.args.get('group')==k %}selected{% endif %}>{{l}}</option>{% endfor %}</select>
+<select name="priority" aria-label="우선순위"><option value="">우선순위 전체</option>{% for v in ['높음','보통','낮음'] %}<option {% if request.args.get('priority')==v %}selected{% endif %}>{{v}}</option>{% endfor %}</select>
+<select name="sort" aria-label="정렬">{% for k,l in [('due','마감 빠른 순'),('priority','우선순위 높은 순'),('minutes','예상 시간 짧은 순'),('title','제목순')] %}<option value="{{k}}" {% if request.args.get('sort')==k %}selected{% endif %}>{{l}}</option>{% endfor %}</select></div>
+<button>적용</button></form>
+<div class="row"><small>{{tasks|length}}건 표시 · 전체 {{total}}건</small><a href="{{path}}#tasks">필터 초기화</a></div>
+{% for t in tasks %}
+<article class="entry">
+<div class="task-head">
+<form method="post" action="/state/{{t.id}}/{{'undo' if t.done else 'done'}}#tasks"><button class="box {{'checked' if t.done}}" aria-label="{{t.title}} {{'진행 중으로 되돌리기' if t.done else '완료'}}" title="{{'진행 중으로' if t.done else '완료'}}">{{icon('check')}}</button></form>
+<h3 class="{{'finished' if t.done}}">{{t.title}}</h3><small>{{'완료' if t.done else ('지연' if t.due<today else '진행 중')}}</small>
+</div>
+<p class="meta">#{{t.id}} · {{t.due}} · {{t.priority}} · {{t.minutes}}분 {% if t.tags %}· {{t.tags}}{% endif %}</p>
+{% for l in logs if l.task_id==t.id and l.blocker.strip() %}<p class="reason">막힘 · {{l.blocker}}</p>{% endfor %}
+<details><summary>실행 기록 추가</summary>{{logform(t)}}</details>
+<details><summary>수정 / 삭제</summary>{{taskform(t)}}
+<details class="delete"><summary>이 할 일 삭제</summary><p>회고 집계에서 제외됩니다. 삭제할까요?</p><form method="post" action="/state/{{t.id}}/delete#tasks"><button>삭제 확정</button></form></details>
+</details></article>
+{% else %}<p>조건에 맞는 할 일이 없어요.</p>{% endfor %}
+{% endif %}
+</section>
+<section class="view logs">
+{{title('실행 기록','Do')}}
+<div class="mobile-title">{{p.title}}</div>
+{% if total %}
+<details class="insert" {% if not logs %}open{% endif %}><summary>{{icon('plus')}} 실행 기록 추가</summary>
+{% for t in groups.all %}<details><summary>#{{t.id}} {{t.title}}</summary>{{logform(t)}}</details>{% endfor %}</details>
+<p class="row">실행 {{logs|length}}건 <a href="#proof">실제 {{actual}}분 {{icon('arrow')}}</a></p>
+{% for l in logs|sort(attribute='start',reverse=true) %}
+<article><small>기록 #{{l.id}} · 할 일 #{{l.task_id}}</small>
+<h3>{{(groups.all|selectattr('id','eq',l.task_id)|first).title}}</h3>
+<p>{{l.start[:16]|replace('T',' ')}} ~ {{l.end[11:16] if l.end[:10]==l.start[:10] else l.end[:16]|replace('T',' ')}} · <b>{{l.minutes}}분</b></p>
+{% if l.blocker.strip() %}<p class="reason">막힘 · {{l.blocker}}</p>{% endif %}</article>
+{% else %}<p>위에서 할 일을 선택해 실제 시작과 종료 시각을 적어 주세요.</p>{% endfor %}
+{% else %}<p>할 일을 먼저 추가하면 시작과 종료 시각을 기록할 수 있어요.</p><a class="primary" href="#tasks">할 일 추가하기 {{icon('arrow')}}</a>{% endif %}
+</section>
+<section class="view see">
+{{title('회고 쓰기','See')}}
+<div class="mobile-title">{{p.title}}</div>
+<div class="phone-memos">{{memo()}}</div>
+<div class="totals"><a href="#proof">예상<b>{{expected}}분</b></a><a href="#logs">실제<b>{{actual}}분</b></a><a href="#proof">차이<b>{{'%+d'|format(actual-expected) if actual!=expected else '0'}}분</b></a></div>
+<p class="hint">건수나 시간을 누르면 근거 기록을 볼 수 있어요.</p>
+<form class="write" method="post" action="/review/{{p.id}}#see"><label class="slip taped">다음 계획에 반영할 점<textarea name="improvement" rows="4" placeholder="시간이 더 걸린 이유와 다음에는 어떻게 바꿀지 적어 보세요.">{{p.improvement or ''}}</textarea></label>
+<button class="primary">{{icon('pen')}} 회고 저장</button></form>
+{% if p.improvement %}<a class="next" href="{{path}}&amp;previous={{p.id}}#new">개선점을 담아 새 계획 쓰기 {{icon('arrow')}}</a>{% endif %}
+</section>
+<section class="view proof">
+{{title('시간 명세','Time')}}
+<div class="row"><a href="#see">← 회고</a><a href="#logs">실행 기록 {{icon('arrow')}}</a></div>
+<p class="slip">실제 {{actual}}분 − 예상 {{expected}}분 = {{actual-expected}}분</p>
+{% for t in groups.all %}{% set per=logs|selectattr('task_id','eq',t.id)|list %}{% set spent=per|sum(attribute='minutes') %}
+<article><h3>#{{t.id}} {{t.title}}</h3><p>실제 {{spent}}분 − 예상 {{t.minutes}}분 = {{spent-t.minutes}}분</p>
+{% for l in per %}<small>기록 #{{l.id}} · {{l.start[:16]|replace('T',' ')}} · {{l.minutes}}분</small><br>{% endfor %}</article>{% else %}<p>아직 집계할 할 일이 없어요.</p>{% endfor %}
+</section>
+{% else %}
+{% for id,name,en in tabs[1:] %}<section class="view {{id}}">{{title(name,en)}}<div class="slip taped"><h3>첫 계획을 먼저 적어 주세요.</h3><p>{{'계획을 저장하면 마감일이 있는 할 일을 추가할 수 있어요.' if id=='tasks' else ('계획에 할 일을 추가한 뒤 실제 소요 시간을 기록할 수 있어요.' if id=='logs' else '할 일을 기록하면 완료 수와 예상 시간, 실제 시간을 비교할 수 있어요.')}}</p></div><a class="primary" href="#plan">새 계획 쓰기 {{icon('arrow')}}</a></section>{% endfor %}
+{% endif %}
+<footer><span>{{today|replace('-','.')}} · 서울</span><span>Plan &nbsp; / &nbsp; Do &nbsp; / &nbsp; See</span></footer>
+</div>
+</div>
+</main>
+<p class="footnote">{{'이 PC의 기록은 공개 서버와 별도로 저장됩니다.' if local_mode else '링크가 있는 사람은 기록을 수정하거나 삭제할 수도 있습니다.'}}</p>
+</div>
+</body>
 </html>
