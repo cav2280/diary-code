@@ -270,7 +270,9 @@ def headers(r):
         "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     )
     r.headers["X-Content-Type-Options"] = "nosniff"
-    r.headers["Referrer-Policy"] = "no-referrer"
+    # no-referrer can turn a native form POST's Origin into "null".
+    # Preserve the same-site form origin without disclosing URLs to other sites.
+    r.headers["Referrer-Policy"] = "same-origin"
     r.headers["X-Frame-Options"] = "DENY"
     return r
 

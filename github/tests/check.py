@@ -122,6 +122,7 @@ def call(who, method, path, code, body=None, headers=None, csrf=True, save=False
     )
     assert r.status_code == code, (who, method, path, r.status_code, code)
     assert "no-store" in r.headers["Cache-Control"]
+    assert r.headers["Referrer-Policy"] == "same-origin"
     assert not any(s in r.text or s in str(r.headers) for s in (owner_key, pw))
     html = (
         BeautifulSoup(r.content, "html.parser", from_encoding="utf-8")
@@ -508,11 +509,14 @@ with patch.dict(app.config, HTTPS_ONLY=True):
     token = BeautifulSoup(r.data, "html.parser", from_encoding="utf8").select_one(
         "input[name=_csrf]"
     )["value"]
-    r = c.post(
-        "/login",
-        data=dict(username="beta07", password=pw, _csrf=token),
-        base_url="https://localhost",
-    )
+    for source, expected in (("null", 403), ("https://localhost", 303)):
+        r = c.post(
+            "/login",
+            data=dict(username="beta07", password=pw, _csrf=token),
+            base_url="https://localhost",
+            headers={"Origin": source, "Sec-Fetch-Site": "same-origin"},
+        )
+        assert r.status_code == expected
     assert r.status_code == 303
     hdr = next(x for x in r.headers.getlist("Set-Cookie") if "__Host-pds_sid=" in x)
     assert all(

@@ -39,6 +39,14 @@ python -m pip install -r requirements.txt -r tests/requirements.txt
 bash tests/run.sh
 ```
 
+브라우저에서 폼 전송도 별도로 검증한다. 기존 코드의 `no-referrer` 정책으로 Chromium에서 정상 연결 요청에도 `Origin: null`이 붙어 403이 발생했다. `app.headers`에서 `same-origin`으로 변경하고 외부 출처, null 출처와 잘못된 CSRF 값은 계속 거부한다. 아래 테스트는 로컬 HTTPS와 임시 SQLite DB에서 연결·로그인·로그아웃·일반 가입을 확인한다.
+
+```bash
+python -m pip install playwright cryptography
+python -m playwright install chromium
+python tests/browser_forms.py
+```
+
 ## ⑤ AI와 나
 
 AI가 구현·테스트·증거 정리를 도왔다. 사용자가 하루 완료한 할 일 수를 관찰 지표로 골랐다. 실제 계획 상한과 변경 사유, 실사용 기록은 직접 입력한다.
