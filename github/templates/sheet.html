@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e2cfaf">
+<title>{% block title %}나의 기록장{% endblock %} · PDS Diary</title>
+<link rel="stylesheet" href="/static/paper/book.css">
+<link rel="stylesheet" href="/static/paper/private.css">
+</head>
+<body class="personal">
+{% macro token() %}<input type="hidden" name="_csrf" value="{{ g.csrf }}">{% endmacro %}
+{% macro top() %}<div class="short-nav"><a href="/">← 다이어리</a><a href="/export">내 기록 내보내기</a></div>{% endmacro %}
+{% block content %}{% endblock %}
+</body></html>

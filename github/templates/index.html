@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#e2cfaf">
 <title>PDS Diary · 나의 기록장</title>
 <link rel="stylesheet" href="{{url_for('static', filename='paper/book.css')}}">
+<link rel="stylesheet" href="/static/paper/private.css">
 </head>
 <body>
 {% macro icon(i) %}<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-{{i}}"/></svg>{% endmacro %}
@@ -48,7 +49,7 @@
 <label>예상 시간<span class="unit"><input type="number" name="minutes" min="0" max="100000" required placeholder="0" value="{{value}}"><span>분</span></span></label>
 {% endmacro %}
 {% macro planform(x=none) %}
-<form class="write" method="post" action="/plan#plan">
+<form class="write" method="post" action="/plan#plan"><input type="hidden" name="_csrf" value="{{g.csrf}}">
 {% if x %}<input type="hidden" name="id" value="{{x.id}}">{% endif %}
 <label>계획 제목<input name="title" maxlength="200" placeholder="어떤 계획을 세워 볼까요?" required value="{{x.title if x else ''}}"></label>
 <div class="pair"><label>시작일<input type="date" name="start" required value="{{x.start if x else today}}"></label>
@@ -63,7 +64,7 @@
 </form>
 {% endmacro %}
 {% macro taskform(t=none) %}
-<form class="write compact" method="post" action="/task/{{p.id}}#tasks">
+<form class="write compact" method="post" action="/task/{{p.id}}#tasks"><input type="hidden" name="_csrf" value="{{g.csrf}}">
 {% if t %}<input type="hidden" name="id" value="{{t.id}}">{% endif %}
 <label>할 일<input name="title" required maxlength="200" placeholder="할 일을 적어 주세요" value="{{t.title if t else ''}}"></label>
 <div class="pair"><label>마감일<input name="due" type="date" required value="{{t.due if t else p.end}}"></label>
@@ -72,7 +73,7 @@
 <button class="primary">{{icon('check')}} 할 일 저장</button></form>
 {% endmacro %}
 {% macro logform(t) %}
-<form class="write compact" method="post" action="/log/{{t.id}}#logs">
+<form class="write compact" method="post" action="/log/{{t.id}}#logs"><input type="hidden" name="_csrf" value="{{g.csrf}}">
 <label>시작 시각 · 서울<input type="datetime-local" name="start" required></label>
 <label>종료 시각 · 서울<input type="datetime-local" name="end" required></label>
 <label>막힘 사유<input name="blocker" placeholder="없으면 비워 두세요"></label>
@@ -98,7 +99,7 @@
 <a href="/export" class="export" aria-label="전체 JSON 내보내기" title="전체 JSON 내보내기">{{icon('download')}}<span>JSON 내보내기</span></a>
 </div>
 </header>
-<div class="notice">{{icon('lock')}}<span>지금은 로그인이 없어 링크를 아는 사람은 누구나 볼 수 있습니다. 남이 봐도 괜찮은 내용만 넣으세요</span></div>
+<div class="notice private-nav"><a href="/account">{{icon('lock')}} {{g.user.username}} · 내 계정</a><a href="/observe">5일 관찰 ↗</a><form method="post" action="/logout"><input type="hidden" name="_csrf" value="{{g.csrf}}"><button>로그아웃</button></form></div>
 <main class="notebook {{'filled' if p else 'blank'}}">
 {% for s in ['plan','tasks','logs','see','new','edit','history','proof'] %}<span class="jump" id="{{s}}"></span>{% endfor %}
 <nav aria-label="다이어리 색인">{% for id,name,en in tabs %}
@@ -161,14 +162,14 @@
 {% for t in tasks %}
 <article class="entry">
 <div class="task-head">
-<form method="post" action="/state/{{t.id}}/{{'undo' if t.done else 'done'}}#tasks"><button class="box {{'checked' if t.done}}" aria-label="{{t.title}} {{'진행 중으로 되돌리기' if t.done else '완료'}}" title="{{'진행 중으로' if t.done else '완료'}}">{{icon('check')}}</button></form>
+<form method="post" action="/state/{{t.id}}/{{'undo' if t.done else 'done'}}#tasks"><input type="hidden" name="_csrf" value="{{g.csrf}}"><button class="box {{'checked' if t.done}}" aria-label="{{t.title}} {{'진행 중으로 되돌리기' if t.done else '완료'}}" title="{{'진행 중으로' if t.done else '완료'}}">{{icon('check')}}</button></form>
 <h3 class="{{'finished' if t.done}}">{{t.title}}</h3><small>{{'완료' if t.done else ('지연' if t.due<today else '진행 중')}}</small>
 </div>
 <p class="meta">#{{t.id}} · {{t.due}} · {{t.priority}} · {{t.minutes}}분 {% if t.tags %}· {{t.tags}}{% endif %}</p>
 {% for l in logs if l.task_id==t.id and l.blocker.strip() %}<p class="reason">막힘 · {{l.blocker}}</p>{% endfor %}
 <details><summary>실행 기록 추가</summary>{{logform(t)}}</details>
 <details><summary>수정 / 삭제</summary>{{taskform(t)}}
-<details class="delete"><summary>이 할 일 삭제</summary><p>회고 집계에서 제외됩니다. 삭제할까요?</p><form method="post" action="/state/{{t.id}}/delete#tasks"><button>삭제 확정</button></form></details>
+<details class="delete"><summary>이 할 일 삭제</summary><p>회고 집계에서 제외됩니다. 삭제할까요?</p><form method="post" action="/state/{{t.id}}/delete#tasks"><input type="hidden" name="_csrf" value="{{g.csrf}}"><button>삭제 확정</button></form></details>
 </details></article>
 {% else %}<p>조건에 맞는 할 일이 없어요.</p>{% endfor %}
 {% endif %}
@@ -194,7 +195,7 @@
 <div class="phone-memos">{{memo()}}</div>
 <div class="totals"><a href="#proof">예상<b>{{expected}}분</b></a><a href="#logs">실제<b>{{actual}}분</b></a><a href="#proof">차이<b>{{'%+d'|format(actual-expected) if actual!=expected else '0'}}분</b></a></div>
 <p class="hint">건수나 시간을 누르면 근거 기록을 볼 수 있어요.</p>
-<form class="write" method="post" action="/review/{{p.id}}#see"><label class="slip taped">다음 계획에 반영할 점<textarea name="improvement" rows="4" placeholder="시간이 더 걸린 이유와 다음에는 어떻게 바꿀지 적어 보세요.">{{p.improvement or ''}}</textarea></label>
+<form class="write" method="post" action="/review/{{p.id}}#see"><input type="hidden" name="_csrf" value="{{g.csrf}}"><label class="slip taped">다음 계획에 반영할 점<textarea name="improvement" rows="4" placeholder="시간이 더 걸린 이유와 다음에는 어떻게 바꿀지 적어 보세요.">{{p.improvement or ''}}</textarea></label>
 <button class="primary">{{icon('pen')}} 회고 저장</button></form>
 {% if p.improvement %}<a class="next" href="{{path}}&amp;previous={{p.id}}#new">개선점을 담아 새 계획 쓰기 {{icon('arrow')}}</a>{% endif %}
 </section>
@@ -213,7 +214,7 @@
 </div>
 </div>
 </main>
-<p class="footnote">{{'이 PC의 기록은 공개 서버와 별도로 저장됩니다.' if local_mode else '링크가 있는 사람은 기록을 수정하거나 삭제할 수도 있습니다.'}}</p>
+<p class="footnote">{{'이 PC의 기록은 공개 서버와 별도로 저장됩니다.' if local_mode else '내 계정의 기록만 표시됩니다. 공용 기기에서는 사용 후 로그아웃해 주세요.'}}</p>
 </div>
 </body>
 </html>

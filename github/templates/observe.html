@@ -1,0 +1,53 @@
+{% extends "sheet.html" %}
+{% block title %}5일 관찰{% endblock %}
+{% block content %}
+<main class="folio">
+{{top()}}
+<div class="leaf lined">
+<div class="book-mark">Field notes <span>Asia/Seoul · {{today}}</span></div>
+<h1>5일 관찰</h1>
+<ol class="steps">{% for i in range(1,6) %}<li class="{{'past' if i<=n else 'next-day' if i==n+1}}">{{i}}일차 <b>{{(days[i-1].value|string ~ '건') if i<=n else '—'}}</b></li>{% endfor %}</ol>
+{% if study %}<h2>{{study.question}}</h2>
+<p>{{metric}} · {{study.unit}} / 일 &nbsp; · &nbsp; 하루 계획 상한 <b>{{study.change.after if study.change else study.initial_limit}}건</b></p>
+{% else %}<p>1일차를 저장하면 질문, 지표, 단위와 계산법이 고정돼요. 2일차를 마친 직후에는 하루 계획 상한만 한 번 바꾸세요.</p>
+<p class="saved">수강 사이트의 ‘과정 기록 남기기’에서도 ‘5일 관찰 시작’을 직접 남겨 주세요. 두 사이트는 자동으로 연동되지 않아요.</p>{% endif %}
+<details><summary>계산 방법과 기록 규칙</summary>{% for k,v in method.items() %}<p><b>{{k}}</b>　{{v}}</p>{% endfor %}</details>
+{% if n %}
+<section class="scoreboard"><h2>같은 지표로 비교하기</h2>
+<table><thead><tr><th>구분</th><th>기록일</th><th>합계</th><th>일평균</th></tr></thead>
+<tbody>{% for row in totals %}<tr><th>{{row.label}}</th><td>{{row.count}}일</td><td>{{row.total|string ~ '건' if row.count else '—'}}</td><td>{{row.average ~ '건' if row.count else '—'}}</td></tr>{% endfor %}</tbody></table></section>
+{% endif %}
+{% for d in days %}
+<details><summary>{{d.day}}일차 · {{d.kst_date}}　{{d.value}}건</summary>
+<p>기록 #{{d.id}}　{{d.closed_at[11:19]}} 마감 · 계획 상한 {{d.limit_count}}건</p><p class="keep">{{d.note}}</p>
+{% for r in d.proof %}<p>#{{r.id}}　{{r.title}} · {{r.at[11:19]}} 완료</p>{% else %}<p>마감한 시점에 완료한 항목이 없었습니다.</p>{% endfor %}</details>
+{% if d.day==2 and study.change %}{% set c=study.change %}
+<section class="saved"><b>하루 계획 상한 변경　{{c.before}}건 → {{c.after}}건</b>
+<p>{{c.when[:10]}} {{c.when[11:19]}} 서울 · 근거 {% for ref in c.based_on %}{{ref.day}}일차 #{{ref.entry_id}} ({{ref.value}}건) {% endfor %}</p><p class="keep">{{c.reason}}</p></section>{% endif %}
+{% endfor %}
+{% if change_due %}
+<h2>3일차 전에 규칙 하나 바꾸기</h2>
+<p>첫 이틀의 기록을 보고 하루에 계획하는 할 일의 최대 건수만 바꾸세요. 오늘 변경을 마치면 다음 날짜에 3일차를 쓸 수 있어요.</p>
+<form class="write" action="/observe" method="post">{{token()}}<input type="hidden" name="date" value="{{today}}"><input type="hidden" name="action" value="change">
+<label>새 하루 계획 상한 · 기존 {{study.initial_limit}}건<input type="number" min="1" max="99" name="limit" required></label>
+<label>1·2일차를 근거로 정한 이유<textarea name="reason" required maxlength="500" rows="3"></textarea></label>
+<button class="primary">변경 확정 · 한 번만 가능</button></form>
+{% elif can_close %}
+<h2>{{n+1}}일차 마감</h2>
+<form class="write" method="post" action="/observe">
+{{token()}}<input type="hidden" name="date" value="{{today}}"><input type="hidden" name="day" value="{{n+1}}"><input type="hidden" name="action" value="close">
+{% if not study %}
+<label>답하려는 질문 한 문장<textarea name="question" rows="2" maxlength="256" required>{{question}}</textarea></label>
+<label>관찰 지표 · 단위는 건<select name="metric"><option>{{default_metric}}</option><option>하루 완료한 높은 우선순위 할 일 수</option></select></label>
+<label>1·2일차의 하루 계획 상한(건)<input type="number" name="limit" min="1" max="99" placeholder="실제로 정한 상한을 적으세요" required></label>
+{% endif %}
+<div class="saved">오늘 완료한 할 일 {{proof|length}}건{% for r in proof %}<p>#{{r.id}}　{{r.title}} · {{r.at[11:19]}}</p>{% else %}<p>다이어리의 할 일 탭에서 완료를 누르면 이곳에 집계돼요.</p>{% endfor %}
+{% if not study %}<small>높은 우선순위만 고르면 위 목록 중 해당 항목만 저장합니다.</small>{% endif %}</div>
+<label>오늘 실제로 한 일과 느낀 점<textarea name="note" required rows="3" maxlength="500"></textarea></label>
+<label class="confirm"><input name="checked" type="checkbox" value="yes" required> 오늘 기록을 마감합니다. 저장 후에는 그날의 집계와 메모가 고정됩니다.</label>
+<button class="primary">{{n+1}}일차 기록 저장</button></form>
+{% elif n==5 %}<p class="saved">5일을 모두 기록했어요. 합계와 평균을 확인하고 수강 사이트의 5일차 기록까지 남겨 주세요.</p>
+{% else %}<p class="saved">오늘 마감을 마쳤어요. 다음 서울 날짜에 {{n+1}}일차를 기록하세요.</p>{% endif %}
+{% if n %}<a href="/observe/report" class="under">제출용 관찰 기록 내려받기 (.txt)</a>{% endif %}
+</div></main>
+{% endblock %}

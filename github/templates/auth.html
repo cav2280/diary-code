@@ -1,0 +1,39 @@
+{% extends "sheet.html" %}
+{% set labels={"login":"로그인","register":"회원 가입","activate":"기존 기록 연결","account":"내 계정"} %}
+{% block title %}{{ labels[mode] }}{% endblock %}
+{% block content %}
+<main class="auth-book">
+<div class="auth-cover"><img src="/static/paper/cover.webp" alt="계획과 실행, 회고를 담는 PDS Diary"></div>
+<div class="leaf lined">
+<div class="book-mark">PDS Diary<span>Plan &nbsp; · &nbsp; Do &nbsp; · &nbsp; See</span></div>
+<h1>{{labels[mode]}}</h1>
+{% if error %}<p class="issue" role="alert">{{error}}</p>{% endif %}
+{% if mode=="account" %}
+{{top()}}
+<h2>{{g.user.username}}</h2>
+<p>{{'과제 6의 기록과 연결된 계정입니다.' if g.user.legacy else '나만의 기록장입니다.'}}</p>
+<a class="primary" href="/observe">5일 관찰 열기</a>
+<form method="post" action="/logout">{{token()}}<button class="under">로그아웃</button></form>
+<details class="danger" {% if error %}open{% endif %}><summary>회원 탈퇴</summary>
+<p>탈퇴하면 서버의 내 계획, 할 일, 실행, 수정 이력, 회고, 5일 관찰과 로그인 세션이 함께 삭제됩니다. 되돌릴 수 없습니다. 먼저 필요한 기록을 내보내세요.</p>
+<form class="write" method="post" action="/account/delete">{{token()}}
+<label>현재 비밀번호<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+<label>확인 문구 ‘삭제’ 입력<input name="confirmation" autocomplete="off" required></label>
+<button class="primary danger-btn">내 계정과 자료 영구 삭제</button></form></details>
+{% else %}
+{% if mode=='login' %}
+{% if request.args.get('created')=='1' %}<p class="saved" role="status">계정을 만들었습니다. 새 아이디로 로그인하세요.</p>{% else %}<p>로그인하면 내 기록장이 열려요.</p>{% endif %}
+{% elif mode=="activate" %}<p>처음 한 번만 Render의 <b>PDS_OWNER_CODE</b>를 넣고 새 아이디와 비밀번호를 정하세요. 연결 후에는 로그인만 하면 됩니다.</p>
+{% else %}<p>새 계정에는 빈 기록장이 열려요. 기존 기록이 있다면 <a href="/activate" class="under">기존 기록 연결</a>을 먼저 이용하세요.</p>{% endif %}
+<form class="write" action="/{{mode}}" method="post">
+{{token()}}
+{% if mode=="activate" %}<label>일회용 연결 코드<input name="code" type="password" autocomplete="off" maxlength="160" required></label>{% endif %}
+<label>아이디<input name="username" required autocomplete="username" maxlength="32" autocapitalize="none" spellcheck="false" {% if mode!='login' %}placeholder="영문, 숫자, 점, 밑줄, 하이픈 3~32자"{% endif %}></label>
+<label>비밀번호<input name="password" type="password" autocomplete="{{'current-password' if mode=='login' else 'new-password'}}" maxlength="128" {% if mode!='login' %}minlength="12" placeholder="12~128자"{% endif %} required></label>
+{% if mode!='login' %}<label>비밀번호 확인<input name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>{% endif %}
+<button class="primary">{{'연결하고 계정 만들기' if mode=='activate' else labels[mode]}}</button>
+</form>
+<div class="short-nav">{% if mode=='login' %}<a href="/register">회원 가입</a><a href="/activate">과제 6 기록 연결 →</a>{% else %}<a href="/login">← 로그인으로 돌아가기</a>{% endif %}</div>
+{% endif %}</div>
+</main>
+{% endblock %}
